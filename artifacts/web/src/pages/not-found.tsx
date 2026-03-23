@@ -1,4 +1,4 @@
-import { Link } from "wouter";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui-elements";
 
 export default function NotFound() {
@@ -9,7 +9,7 @@ export default function NotFound() {
       <p className="text-muted-foreground mb-8 max-w-md">
         The creator or page you're looking for has vanished into the underground.
       </p>
-      <Link href="/">
+      <Link to="/">
         <Button>RETURN HOME</Button>
       </Link>
     </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation } from 'wouter';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { Button, Input, Label } from '@/components/ui-elements';
 import { useToast } from '@/hooks/use-toast';
@@ -8,7 +8,7 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [, setLocation] = useLocation();
+  const navigate = useNavigate();
   const { toast } = useToast();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -18,7 +18,7 @@ export function Login() {
     if (error) {
       toast({ title: "Login Failed", description: error.message, variant: "destructive" });
     } else {
-      setLocation('/dashboard');
+      navigate('/dashboard');
     }
     setLoading(false);
   };

@@ -1,4 +1,4 @@
-import { useParams } from 'wouter';
+import { useParams } from 'react-router-dom';
 import { useProfile } from '@/hooks/use-directory';
 import { REGIONS } from '@/lib/constants';
 import { ProductCard } from '@/components/cards';

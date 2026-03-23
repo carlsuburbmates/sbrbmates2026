@@ -1,9 +1,8 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-// Layout & Pages
 import { Layout } from "@/components/layout";
 import Home from "@/pages/home";
 import Browse from "@/pages/browse";
@@ -21,17 +20,17 @@ const queryClient = new QueryClient({
   }
 });
 
-function Router() {
+function AppRoutes() {
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/browse" component={Browse} />
-      <Route path="/creator/:slug" component={CreatorProfile} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/auth/login" component={Login} />
-      <Route path="/auth/signup" component={Signup} />
-      <Route component={NotFound} />
-    </Switch>
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/browse" element={<Browse />} />
+      <Route path="/creator/:slug" element={<CreatorProfile />} />
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/auth/login" element={<Login />} />
+      <Route path="/auth/signup" element={<Signup />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }
 
@@ -39,11 +38,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Layout>
-            <Router />
+            <AppRoutes />
           </Layout>
-        </WouterRouter>
+        </BrowserRouter>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

@@ -1,26 +1,25 @@
-import { Link } from 'wouter';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { REGIONS, CATEGORIES } from '@/lib/constants';
-import { useDirectoryStats, useProfiles, useJoinWaitlist } from '@/hooks/use-directory';
+import { useDirectoryStats, useProfiles, useRegionCapacity, useJoinWaitlist } from '@/hooks/use-directory';
 import { CreatorCard } from '@/components/cards';
 import { Badge, Button, Input } from '@/components/ui-elements';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '@/hooks/use-toast';
 
-function WaitlistSection() {
+function WaitlistForm({ regionSlug, regionName, onClose }: { regionSlug: string; regionName: string; onClose: () => void }) {
   const [email, setEmail] = useState('');
-  const [regionId, setRegionId] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const joinWaitlist = useJoinWaitlist();
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !regionId) return;
+    if (!email) return;
     try {
-      await joinWaitlist.mutateAsync({ email, regionId });
+      await joinWaitlist.mutateAsync({ email, regionId: regionSlug });
       setSubmitted(true);
-      toast({ title: "You're on the list!", description: "We'll notify you when a featured slot opens." });
+      toast({ title: "You're on the list!", description: "We'll notify you when a spot opens in " + regionName + "." });
     } catch {
       toast({ title: "Error", description: "Could not join waitlist. Try again.", variant: "destructive" });
     }
@@ -28,36 +27,77 @@ function WaitlistSection() {
 
   if (submitted) {
     return (
-      <div className="py-8 text-center">
-        <p className="text-primary font-bold uppercase tracking-widest">You're on the list.</p>
-        <p className="text-muted-foreground text-sm mt-2">We'll email you when a featured slot opens in your region.</p>
+      <div className="py-4 text-center">
+        <p className="text-primary font-bold uppercase tracking-widest text-xs">You're on the list.</p>
+        <button onClick={onClose} className="mt-2 text-xs text-muted-foreground hover:text-foreground underline">Close</button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3 mt-4 max-w-xl">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-2 mt-3">
       <Input
         type="email"
         required
         placeholder="your@email.com"
         value={email}
         onChange={e => setEmail(e.target.value)}
-        className="flex-1"
+        className="text-xs"
       />
-      <select
-        required
-        value={regionId}
-        onChange={e => setRegionId(e.target.value)}
-        className="bg-background border-2 border-border px-3 text-sm focus:outline-none focus:border-primary h-[46px] rounded-none appearance-none min-w-[160px]"
-      >
-        <option value="" disabled>Select Region</option>
-        {REGIONS.map(r => <option key={r.id} value={r.slug}>{r.name}</option>)}
-      </select>
-      <Button type="submit" disabled={joinWaitlist.isPending}>
-        {joinWaitlist.isPending ? "..." : "NOTIFY ME"}
-      </Button>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={joinWaitlist.isPending} className="flex-1 text-xs py-1">
+          {joinWaitlist.isPending ? "..." : "NOTIFY ME"}
+        </Button>
+        <button type="button" onClick={onClose} className="text-xs text-muted-foreground hover:text-foreground px-2">
+          Cancel
+        </button>
+      </div>
     </form>
+  );
+}
+
+function RegionTile({ slug, name, index }: { slug: string; name: string; index: number }) {
+  const { data: capacity } = useRegionCapacity(slug);
+  const [showWaitlist, setShowWaitlist] = useState(false);
+  const isFull = capacity?.isFull ?? false;
+
+  if (isFull) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }}
+        className="bg-card brutalist-border p-4 border-muted-foreground/30 relative"
+      >
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{name}</span>
+          <Badge variant="outline" className="text-[9px] px-1 py-0 border-muted-foreground/40 text-muted-foreground">FULL</Badge>
+        </div>
+        <AnimatePresence>
+          {showWaitlist ? (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>
+              <WaitlistForm regionSlug={slug} regionName={name} onClose={() => setShowWaitlist(false)} />
+            </motion.div>
+          ) : (
+            <button
+              onClick={() => setShowWaitlist(true)}
+              className="mt-1 text-[10px] font-bold uppercase tracking-widest text-primary hover:underline"
+            >
+              Join Waitlist
+            </button>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    );
+  }
+
+  return (
+    <Link to={`/browse?region=${slug}`}>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }}
+        className="bg-secondary/50 brutalist-border p-4 hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors cursor-pointer text-center group"
+      >
+        <span className="text-xs font-bold uppercase tracking-widest group-hover:text-primary-foreground">{name}</span>
+      </motion.div>
+    </Link>
   );
 }
 
@@ -91,22 +131,15 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
-          {/* Regions */}
+          {/* Regions — waitlist CTA shows per-tile when full */}
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl">Browse by Region</h2>
-              <Link href="/browse"><Button variant="ghost" className="px-0 py-0 h-auto text-[10px]">View All</Button></Link>
+              <Link to="/browse"><Button variant="ghost" className="px-0 py-0 h-auto text-[10px]">View All</Button></Link>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {REGIONS.map((r, i) => (
-                <Link key={r.id} href={`/browse?region=${r.slug}`}>
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
-                    className="bg-secondary/50 brutalist-border p-4 hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors cursor-pointer text-center group"
-                  >
-                    <span className="text-xs font-bold uppercase tracking-widest group-hover:text-primary-foreground">{r.name}</span>
-                  </motion.div>
-                </Link>
+                <RegionTile key={r.id} slug={r.slug} name={r.name} index={i} />
               ))}
             </div>
           </div>
@@ -118,7 +151,7 @@ export default function Home() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {CATEGORIES.map((c, i) => (
-                <Link key={c.id} href={`/browse?category=${c.slug}`}>
+                <Link key={c.id} to={`/browse?category=${c.slug}`}>
                   <motion.div
                     initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (i * 0.05) + 0.2 }}
                     className="bg-card brutalist-border p-4 hover:border-foreground transition-colors cursor-pointer text-center"
@@ -156,7 +189,7 @@ export default function Home() {
             <p className="text-sm text-muted-foreground mb-6 max-w-md">
               The spotlight is wide open. Claim your region's featured slot to dominate the front page.
             </p>
-            <Link href="/auth/signup"><Button>Claim a Spot</Button></Link>
+            <Link to="/auth/signup"><Button>Claim a Spot</Button></Link>
           </div>
         )}
       </section>
@@ -165,23 +198,12 @@ export default function Home() {
       <section className="mt-8">
         <div className="flex items-center justify-between mb-6 border-b border-border pb-4">
           <h2 className="text-2xl">THE DIRECTORY</h2>
-          <Link href="/browse"><Button variant="outline" className="py-2 px-4 h-auto">EXPLORE ALL</Button></Link>
+          <Link to="/browse"><Button variant="outline" className="py-2 px-4 h-auto">EXPLORE ALL</Button></Link>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {profiles?.all.slice(0, 8).map(p => (
             <CreatorCard key={p.id} profile={p} />
           ))}
-        </div>
-      </section>
-
-      {/* WAITLIST — Join for notifications when featured slots open */}
-      <section className="mt-4 brutalist-border bg-card p-8">
-        <div className="max-w-2xl">
-          <h2 className="text-2xl font-display mb-2">GET NOTIFIED WHEN SPOTS OPEN</h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            Featured slots in some regions fill fast. Drop your email and we'll let you know the moment one opens up near you.
-          </p>
-          <WaitlistSection />
         </div>
       </section>
 

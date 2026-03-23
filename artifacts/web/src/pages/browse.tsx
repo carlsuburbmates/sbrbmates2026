@@ -1,13 +1,12 @@
-import { useLocation } from 'wouter';
+import { useSearchParams } from 'react-router-dom';
 import { REGIONS, CATEGORIES } from '@/lib/constants';
 import { useProfiles } from '@/hooks/use-directory';
 import { CreatorCard } from '@/components/cards';
 import { Badge } from '@/components/ui-elements';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 export default function Browse() {
-  const [location] = useLocation();
-  const searchParams = new URLSearchParams(window.location.search);
+  const [searchParams] = useSearchParams();
   const regionParam = searchParams.get('region');
   const categoryParam = searchParams.get('category');
   const queryParam = searchParams.get('q');

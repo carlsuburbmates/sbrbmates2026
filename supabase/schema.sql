@@ -9,19 +9,20 @@ create extension if not exists "pgcrypto";
 -- REGIONS — Melbourne metro regions (seed data)
 -- ============================================================
 create table if not exists public.regions (
-  slug         text primary key,
-  name         text not null,
-  featured_cap integer not null default 3
+  id                serial primary key,
+  name              text not null,
+  slug              text unique not null,
+  featured_slots_cap integer not null default 3
 );
 
 -- Seed the 6 regions
-insert into public.regions (slug, name, featured_cap) values
-  ('inner-metro',    'Inner Metro',     3),
+insert into public.regions (slug, name, featured_slots_cap) values
+  ('inner-metro',     'Inner Metro',      3),
   ('inner-south-east','Inner South-east', 3),
-  ('western',        'Western',         3),
-  ('northern',       'Northern',        3),
-  ('eastern',        'Eastern',         3),
-  ('southern',       'Southern',        3)
+  ('western',         'Western',          3),
+  ('northern',        'Northern',         3),
+  ('eastern',         'Eastern',          3),
+  ('southern',        'Southern',         3)
 on conflict (slug) do nothing;
 
 -- RLS — read-only for everyone
@@ -128,7 +129,7 @@ create policy "Creators can delete own products"
 create table if not exists public.outbound_clicks (
   id          uuid primary key default gen_random_uuid(),
   product_id  uuid not null references public.products(id) on delete cascade,
-  clicked_at  timestamptz not null default now()
+  created_at  timestamptz not null default now()
 );
 
 alter table public.outbound_clicks enable row level security;

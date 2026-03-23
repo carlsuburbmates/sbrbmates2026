@@ -1,0 +1,33 @@
+### 1. Summary
+
+For a read-heavy directory MVP, authentication must be strictly asymmetric: zero login friction for visitors, and zero password-management debt for the platform owner. The optimal strategy relies entirely on passwordless authentication via Supabase, specifically utilizing Magic Links and targeted OAuth, which perfectly supports the Concierge Onboarding strategy defined in SSOT v2.0.
+
+### 2. Detailed Breakdown
+
+#### Visitor Authentication (The Zero-Wall Mandate)
+Visitors must never encounter a login screen or a "Sign up to view more" prompt. 
+* **Implementation:** Ensure no middleware or routing rules protect the `/`, `/regions`, or `/creator/[slug]` paths. The public discovery loop remains entirely unauthenticated.
+
+#### Creator Authentication (Eliminating Password UI)
+Building standard email/password authentication requires also building and maintaining "Forgot Password," "Reset Password," and "Change Password" forms and API routes. This is a massive time-sink for an MVP.
+* **The Solution:** Implement **Supabase Magic Links (Email OTP)** as the primary signup/login method. The creator enters their email, clicks the link sent to their inbox, and is authenticated. 
+* **The OAuth Addition:** Add Google and/or Twitter/X OAuth. Digital creators heavily utilize these platforms. One-click social login provides the lowest possible friction for new signups.
+* **Frontend Execution:** Do not build the login form from scratch. Use the official `@supabase/auth-ui-react` library. It provides a pre-built, accessible component that handles the complex state management of OAuth redirects and OTPs out of the box.
+
+#### The "Claim Profile" Flow (Concierge Integration)
+The pre-launch strategy requires manually seeding 15-20 creator profiles. The authentication system must support a seamless handover of these profiles to the creators.
+* **Assumption:** Creators will abandon the onboarding process if they have to manually sign up and link their account to a pre-existing profile.
+* **Why it's made:** To eliminate friction during the critical cold-start phase.
+* **Verification Path:** Utilize the Supabase Admin API (`supabase.auth.admin.generateLink`).
+* **The Workflow:** 1. You create the `draft` profile in Supabase Studio and assign it to the creator's email address.
+  2. Your backend webhook uses the Admin API to generate a specific Magic Link for that user.
+  3. The automated Resend email delivers this link.
+  4. The creator clicks the link, which instantly authenticates them and drops them directly into their populated dashboard to review the scraped products.
+
+### 3. Sources
+* *Supabase Documentation: Auth UI React Library*
+* *Supabase Documentation: Magic Links and Admin API (`generateLink`)*
+
+---
+
+**Integrity Footer:** **ANALYSIS** (Optimal auth strategy for solo-founder MVP) | **SUPPORTED** (Supabase passwordless capabilities and pre-built UI components) | **PLANNING** (Concierge handover workflow architecture)

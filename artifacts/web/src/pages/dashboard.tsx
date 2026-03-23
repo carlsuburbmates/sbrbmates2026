@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'wouter';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
 import { useMyProfile, useMyProducts, useUpdateProfile, useCreateProduct, useUpdateProduct, useDeleteProduct } from '@/hooks/use-directory';
 import { REGIONS, CATEGORIES } from '@/lib/constants';
@@ -26,7 +26,7 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
 
 export default function Dashboard() {
   const { session, user, loading: authLoading, signOut } = useAuth();
-  const [, setLocation] = useLocation();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<'products' | 'add' | 'edit' | 'profile'>('products');
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -79,7 +79,7 @@ export default function Dashboard() {
 
   if (authLoading) return <div className="p-12 text-center uppercase tracking-widest">Verifying Session...</div>;
   if (!session) {
-    setLocation('/auth/login');
+    navigate('/auth/login');
     return null;
   }
 

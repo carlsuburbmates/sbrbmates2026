@@ -1,4 +1,4 @@
-import { Link } from 'wouter';
+import { Link } from 'react-router-dom';
 import { Profile, Product } from '@/lib/supabase';
 import { CATEGORIES, REGIONS } from '@/lib/constants';
 import { Badge } from './ui-elements';
@@ -17,7 +17,7 @@ export function CreatorCard({ profile }: { profile: Profile & { products?: { cat
     .slice(0, 2);
 
   return (
-    <Link href={`/creator/${profile.slug}`}>
+    <Link to={`/creator/${profile.slug}`}>
       <div className="group bg-card brutalist-border p-4 hover:border-primary transition-colors cursor-pointer h-full flex flex-col relative overflow-hidden">
         {profile.is_featured && (
           <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-1 flex items-center gap-1 z-10">

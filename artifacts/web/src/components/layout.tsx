@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'wouter';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search, Menu, X, User } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/hooks/use-auth';
@@ -9,13 +9,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [, setLocation] = useLocation();
+  const navigate = useNavigate();
   const { session } = useAuth();
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      setLocation(`/browse?q=${encodeURIComponent(searchQuery)}`);
+      navigate(`/browse?q=${encodeURIComponent(searchQuery)}`);
       setIsSearchOpen(false);
     }
   };
@@ -28,15 +28,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           
           <div className="flex items-center gap-4">
-            <Link href="/" className="font-display font-bold text-2xl tracking-tighter text-foreground hover:text-primary transition-colors flex items-center gap-2">
+            <Link to="/" className="font-display font-bold text-2xl tracking-tighter text-foreground hover:text-primary transition-colors flex items-center gap-2">
               <img src={`${import.meta.env.BASE_URL}images/logo-mark.png`} alt="Suburbmates" className="w-6 h-6 invert dark:invert-0" />
               SUBURBMATES
             </Link>
           </div>
 
           <div className="hidden md:flex items-center gap-6 text-sm font-semibold tracking-wide uppercase">
-            <Link href="/browse" className="hover:text-primary transition-colors">Directory</Link>
-            <Link href="/dashboard" className="hover:text-primary transition-colors">
+            <Link to="/browse" className="hover:text-primary transition-colors">Directory</Link>
+            <Link to="/dashboard" className="hover:text-primary transition-colors">
               {session ? 'Dashboard' : 'Creator Login'}
             </Link>
           </div>
@@ -98,9 +98,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 top-16 z-40 bg-background border-t border-border md:hidden flex flex-col"
           >
             <nav className="flex flex-col p-6 gap-6 font-display text-2xl uppercase tracking-wider">
-              <Link href="/" onClick={() => setIsMenuOpen(false)} className="hover:text-primary pb-4 border-b border-border">Home</Link>
-              <Link href="/browse" onClick={() => setIsMenuOpen(false)} className="hover:text-primary pb-4 border-b border-border">Directory</Link>
-              <Link href="/dashboard" onClick={() => setIsMenuOpen(false)} className="hover:text-primary pb-4 border-b border-border flex items-center gap-3">
+              <Link to="/" onClick={() => setIsMenuOpen(false)} className="hover:text-primary pb-4 border-b border-border">Home</Link>
+              <Link to="/browse" onClick={() => setIsMenuOpen(false)} className="hover:text-primary pb-4 border-b border-border">Directory</Link>
+              <Link to="/dashboard" onClick={() => setIsMenuOpen(false)} className="hover:text-primary pb-4 border-b border-border flex items-center gap-3">
                 <User className="w-6 h-6" />
                 {session ? 'Dashboard' : 'Creator Login'}
               </Link>
@@ -126,14 +126,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex gap-12 md:justify-end">
             <div className="flex flex-col gap-2 text-sm">
               <span className="font-bold uppercase tracking-wider text-muted-foreground mb-2">Explore</span>
-              <Link href="/browse" className="hover:text-primary">All Creators</Link>
-              <Link href="/browse?region=inner-metro" className="hover:text-primary">Inner Metro</Link>
-              <Link href="/browse?region=northern" className="hover:text-primary">Northside</Link>
+              <Link to="/browse" className="hover:text-primary">All Creators</Link>
+              <Link to="/browse?region=inner-metro" className="hover:text-primary">Inner Metro</Link>
+              <Link to="/browse?region=northern" className="hover:text-primary">Northside</Link>
             </div>
             <div className="flex flex-col gap-2 text-sm">
               <span className="font-bold uppercase tracking-wider text-muted-foreground mb-2">Connect</span>
-              <Link href="/auth/signup" className="hover:text-primary">Join Directory</Link>
-              <Link href="/dashboard" className="hover:text-primary">Dashboard</Link>
+              <Link to="/auth/signup" className="hover:text-primary">Join Directory</Link>
+              <Link to="/dashboard" className="hover:text-primary">Dashboard</Link>
             </div>
           </div>
         </div>
