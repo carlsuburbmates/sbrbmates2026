@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Suburbmates API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: redirect
+    description: Secure outbound click tracking and redirect
+  - name: scrape
+    description: Open Graph metadata extraction
 paths:
   /healthz:
     get:
@@ -24,6 +28,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /redirect:
+    get:
+      operationId: redirectProduct
+      tags: [redirect]
+      summary: Secure outbound redirect
+      description: >
+        Validates productId, logs an anonymous click, and redirects to the
+        product's external URL. Never accepts a url parameter to prevent open
+        redirect vulnerabilities.
+      parameters:
+        - name: productId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID of the product to redirect to
+      responses:
+        "302":
+          description: Redirect to external storefront
+        "400":
+          description: Missing or invalid productId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Product not found or not published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /scrape:
+    post:
+      operationId: scrapeUrl
+      tags: [scrape]
+      summary: Scrape Open Graph metadata
+      description: >
+        Fetches a URL server-side and extracts og:title, og:image, og:description.
+        Server-side only — bypasses browser CORS restrictions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScrapeRequest"
+      responses:
+        "200":
+          description: Scraped metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScrapeResponse"
+        "400":
+          description: Missing or invalid URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Could not fetch or parse the URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +106,40 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    ScrapeRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: URL to scrape for Open Graph metadata
+      required:
+        - url
+
+    ScrapeResponse:
+      type: object
+      properties:
+        title:
+          type: string
+          nullable: true
+          description: og:title value
+        description:
+          type: string
+          nullable: true
+          description: og:description value
+        image:
+          type: string
+          nullable: true
+          description: og:image URL
+      required:
+        - title
+        - description
+        - image

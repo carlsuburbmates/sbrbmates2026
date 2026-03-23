@@ -1,0 +1,41 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const supabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
+
+if (!supabaseConfigured) {
+  console.warn('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY — data fetching will be disabled.');
+}
+
+export const supabase = createClient(
+  supabaseUrl ?? 'https://placeholder.supabase.co',
+  supabaseAnonKey ?? 'placeholder-anon-key'
+);
+
+export type Profile = {
+  id: string;
+  name: string;
+  bio: string | null;
+  avatar_url: string | null;
+  slug: string;
+  region_id: string | null;
+  has_abn: boolean;
+  is_featured: boolean;
+  status: 'draft' | 'published';
+  created_at: string;
+};
+
+export type Product = {
+  id: string;
+  profile_id: string;
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  external_url: string;
+  category: string;
+  category_other: string | null;
+  published: boolean;
+  created_at: string;
+};

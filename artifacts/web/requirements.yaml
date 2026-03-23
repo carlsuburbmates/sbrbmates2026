@@ -1,0 +1,18 @@
+packages:
+  "@supabase/supabase-js": "Required for database interaction and authentication"
+  "framer-motion": "For fluid layout animations and page transitions"
+  "date-fns": "For date formatting and seeded random logic"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for merging tailwind classes without style conflicts"
+
+images:
+  - path: "artifacts/web/public/images/noise.png"
+    description: "High-contrast monochromatic film grain texture for overlay"
+    aspect_ratio: "1:1"
+  - path: "artifacts/web/public/images/logo-mark.png"
+    description: "Brutalist, high-contrast black and white abstract starburst or sharp geometric logo mark"
+    aspect_ratio: "1:1"
+
+notes:
+  - Assumes VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are provided in the environment.
+  - Using generated useScrapeUrl hook for the scraping endpoint.

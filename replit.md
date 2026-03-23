@@ -1,96 +1,99 @@
-# Workspace
+# Suburbmates
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+**Suburbmates** is a mobile-first digital creator directory for Melbourne. Built as a pnpm monorepo with a React + Vite frontend and Express API backend, using Supabase as the database and auth provider.
+
+Creators are browsable by 6 Melbourne metro regions and 6 umbrella categories. All outbound product links are tracked through `/api/redirect`.
 
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
 - **Node.js version**: 24
 - **Package manager**: pnpm
-- **TypeScript version**: 5.9
+- **Frontend**: React 18 + Vite + TailwindCSS v4 + shadcn/ui + wouter (routing) + framer-motion
 - **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Database & Auth**: Supabase (PostgreSQL + Row Level Security)
+- **Validation**: Zod (`zod/v4`), OpenAPI-generated schemas
+- **API codegen**: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 
 ## Structure
 
 ```text
-artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
+workspace/
+├── artifacts/
+│   ├── api-server/         # Express API — /api/redirect, /api/scrape, /api/health
+│   └── web/                # React + Vite frontend (previewPath: /)
+├── lib/
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+│   └── api-zod/            # Generated Zod schemas (ScrapeUrlBody, etc.)
+├── scripts/                # Utility scripts
+└── pnpm-workspace.yaml
 ```
 
-## TypeScript & Composite Projects
+## Key Design Decisions
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+- **No open redirects**: `/api/redirect` looks up `external_url` by `productId` from Supabase — never accepts a raw URL param.
+- **All product outbound links**: Use `href="/api/redirect?productId=<uuid>"` — never link to `external_url` directly.
+- **Daily shuffle**: Non-featured creators are sorted daily using a seeded random (see `src/lib/utils.ts`).
+- **No custom admin UI**: All content management via Supabase Studio.
+- **Supabase lazy init**: Both frontend and backend handle missing credentials gracefully.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+## Environment Variables Required
 
-## Root Scripts
+| Variable | Used By | Description |
+|---|---|---|
+| `SUPABASE_URL` | API server | Supabase project URL |
+| `SUPABASE_ANON_KEY` | API server | Supabase anon public key |
+| `VITE_SUPABASE_URL` | Frontend | Same as SUPABASE_URL |
+| `VITE_SUPABASE_ANON_KEY` | Frontend | Same as SUPABASE_ANON_KEY |
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+## Supabase Database Schema
 
-## Packages
+Run `supabase/schema.sql` in Supabase Studio → SQL Editor to create all tables and RLS policies.
 
-### `artifacts/api-server` (`@workspace/api-server`)
+### Tables
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+**profiles** — Creator accounts (linked to Supabase auth user)
+- `id` (uuid, FK → auth.users)
+- `name`, `bio`, `avatar_url`, `slug` (unique)
+- `region_id` (text, matches REGIONS slug)
+- `has_abn`, `is_featured` (booleans)
+- `status` ('draft' | 'published')
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+**products** — Creator drops / products
+- `id`, `profile_id` (FK → profiles)
+- `title`, `description`, `image_url`, `external_url`
+- `category` (slug matching CATEGORIES), `category_other`
+- `published` (boolean)
 
-### `lib/db` (`@workspace/db`)
+**outbound_clicks** — Click tracking
+- `id`, `product_id` (FK → products), `clicked_at`
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+## Routes
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
+### API Server (`artifacts/api-server`)
+- `GET /api/health` — Health check
+- `GET /api/redirect?productId=<uuid>` — Validates product ID, logs click, 302 redirects to `external_url`
+- `POST /api/scrape` with `{ url }` — Returns `{ title, description, image }` OG metadata
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+### Frontend (`artifacts/web`)
+- `/` — Home with hero, region/category tiles, featured creators
+- `/browse` — Full directory with region + category filters
+- `/creator/:slug` — Creator profile with products
+- `/dashboard` — Creator dashboard (requires Supabase auth)
+- `/auth/login` + `/auth/signup` — Auth pages
 
-### `lib/api-spec` (`@workspace/api-spec`)
+## Development
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
+```bash
+# Start API server
+pnpm --filter @workspace/api-server run dev
 
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
+# Start frontend
+pnpm --filter @workspace/web run dev
 
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+# Re-run OpenAPI codegen
+pnpm --filter @workspace/api-spec run codegen
+```
