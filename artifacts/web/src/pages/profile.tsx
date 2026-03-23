@@ -15,7 +15,11 @@ export default function CreatorProfile() {
 
   const region = REGIONS.find(r => r.slug === profile.region_id)?.name;
   const publishedProducts = profile.products?.filter(p => p.published) || [];
-  const socialLinks = Array.isArray(profile.social_links) ? profile.social_links.slice(0, 2) : [];
+  const socialLinks = Array.isArray(profile.social_links)
+    ? profile.social_links
+        .filter(l => l.label?.trim() && /^https?:\/\/.+/.test(l.url?.trim() ?? ''))
+        .slice(0, 2)
+    : [];
 
   return (
     <div className="flex flex-col gap-12 px-4 py-8">

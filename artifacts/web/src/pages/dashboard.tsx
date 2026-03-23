@@ -99,13 +99,17 @@ export default function Dashboard() {
         toast({ title: "Invalid ABN", description: "Must be 11 digits.", variant: "destructive" });
         return;
       }
+      const validLinks = socialLinks
+        .map(l => ({ label: l.label.trim(), url: l.url.trim() }))
+        .filter(l => l.label && /^https?:\/\/.+/.test(l.url));
+
       await updateProfile.mutateAsync({
         id: user.id,
         name: profileForm.name,
         bio: profileForm.bio,
         avatar_url: profileForm.avatar_url,
         cover_image_url: profileForm.cover_image_url || null,
-        social_links: socialLinks,
+        social_links: validLinks,
         region_id: profileForm.region_id,
         slug: profileForm.slug || profileForm.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         has_abn: profileForm.has_abn,
