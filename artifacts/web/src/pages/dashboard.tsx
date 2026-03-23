@@ -335,7 +335,7 @@ export default function Dashboard() {
             className={`flex-1 flex flex-col items-center gap-1 py-3 px-2 text-[9px] font-bold uppercase tracking-widest border-r border-border transition-colors ${activeTab === 'products' || activeTab === 'edit' ? 'text-primary bg-primary/5' : 'text-muted-foreground hover:text-foreground'}`}
           >
             <Package className="w-4 h-4" />
-            <span>Drops</span>
+            <span>My Drops</span>
           </button>
           <button
             onClick={() => { if (!atLimit) { setActiveTab('add'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); } }}
@@ -345,7 +345,7 @@ export default function Dashboard() {
             }`}
           >
             <Plus className="w-4 h-4" />
-            <span>{atLimit ? `${MAX_PUBLISHED}/${MAX_PUBLISHED}` : 'Add'}</span>
+            <span>{atLimit ? `${MAX_PUBLISHED}/${MAX_PUBLISHED}` : 'Add Drop'}</span>
           </button>
           <button
             onClick={() => { setActiveTab('profile'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}
