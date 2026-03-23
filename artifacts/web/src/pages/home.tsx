@@ -106,31 +106,31 @@ export default function Home() {
   const { data: profiles, isLoading } = useProfiles();
 
   return (
-    <div className="flex flex-col gap-12 px-4 py-8">
+    <div className="flex flex-col gap-8 md:gap-12 px-4 py-6 md:py-8">
 
       {/* STATS BAR */}
-      <div className="flex flex-wrap items-center gap-4 text-xs font-bold uppercase tracking-widest text-muted-foreground border-b border-border pb-4">
-        <span className="flex items-center gap-2">
+      <div className="flex items-center gap-2 sm:gap-4 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-muted-foreground border-b border-border pb-4 overflow-x-auto no-scrollbar whitespace-nowrap">
+        <span className="flex items-center gap-2 shrink-0">
           <span className="w-2 h-2 rounded-full bg-primary animate-pulse" /> LIVE DIRECTORY
         </span>
-        <span className="opacity-30">/</span>
-        <span>{stats?.creators || 0} CREATORS</span>
-        <span className="opacity-30">/</span>
-        <span>{stats?.products || 0} ACTIVE DROPS</span>
+        <span className="opacity-30 shrink-0">/</span>
+        <span className="shrink-0">{stats?.creators || 0} CREATORS</span>
+        <span className="opacity-30 shrink-0">/</span>
+        <span className="shrink-0">{stats?.products || 0} ACTIVE DROPS</span>
       </div>
 
       {/* HERO */}
       <section>
-        <div className="mb-8">
-          <h1 className="text-5xl md:text-7xl font-display font-black leading-[0.9]">
+        <div className="mb-6 md:mb-8">
+          <h1 className="text-[6vw] sm:text-5xl md:text-7xl font-display font-black leading-none sm:leading-[0.9]">
             DISCOVER<br />MELBOURNE'S<br /><span className="text-primary">UNDERGROUND.</span>
           </h1>
-          <p className="mt-4 text-muted-foreground max-w-lg font-medium">
+          <p className="mt-4 text-muted-foreground max-w-lg font-medium text-sm sm:text-base">
             The curated registry of digital creators, tools, and drops. Zero algorithms, pure discovery. Find your next collaborator by region or discipline.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 mt-8 md:mt-12">
           {/* Regions — waitlist CTA shows per-tile when full */}
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -166,7 +166,7 @@ export default function Home() {
       </section>
 
       {/* FEATURED CREATORS */}
-      <section className="mt-8">
+      <section className="mt-2 md:mt-8">
         <div className="flex items-center justify-between mb-6 border-b border-border pb-4">
           <h2 className="text-2xl flex items-center gap-2">
             FEATURED <Badge variant="primary">SPOTLIGHT</Badge>
@@ -195,7 +195,7 @@ export default function Home() {
       </section>
 
       {/* ALL CREATORS PREVIEW */}
-      <section className="mt-8">
+      <section className="mt-2 md:mt-8">
         <div className="flex items-center justify-between mb-6 border-b border-border pb-4">
           <h2 className="text-2xl">THE DIRECTORY</h2>
           <Link to="/browse"><Button variant="outline" className="py-2 px-4 h-auto">EXPLORE ALL</Button></Link>

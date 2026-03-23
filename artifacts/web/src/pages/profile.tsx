@@ -22,17 +22,17 @@ export default function CreatorProfile() {
     : [];
 
   return (
-    <div className="flex flex-col gap-12 px-4 py-8">
+    <div className="flex flex-col gap-8 md:gap-12 px-4 py-6 md:py-8">
 
-      {/* COVER IMAGE */}
+      {/* COVER IMAGE — bleeds to screen edges on mobile */}
       {profile.cover_image_url && (
-        <div className="w-full aspect-[3/1] max-h-64 overflow-hidden bg-secondary brutalist-border -mx-0">
+        <div className="-mx-4 md:mx-0 w-[calc(100%+2rem)] md:w-full aspect-[3/1] max-h-56 md:max-h-64 overflow-hidden bg-secondary brutalist-border">
           <img src={profile.cover_image_url} alt="Cover" className="w-full h-full object-cover" />
         </div>
       )}
 
       {/* HEADER */}
-      <div className={`flex flex-col md:flex-row gap-8 items-start md:items-center brutalist-border p-6 md:p-10 relative overflow-hidden ${profile.is_featured ? 'bg-[rgba(181,255,77,0.05)]' : 'bg-card'}`}>
+      <div className={`flex flex-col md:flex-row gap-6 md:gap-8 items-start md:items-center brutalist-border p-4 md:p-10 relative overflow-hidden ${profile.is_featured ? 'bg-[rgba(181,255,77,0.05)]' : 'bg-card'}`}>
         {profile.is_featured && (
           <div className="absolute top-0 right-0 bg-primary text-primary-foreground font-bold px-4 py-2 uppercase tracking-widest text-xs flex items-center gap-2">
             <Star className="w-4 h-4 fill-current" /> FEATURED
@@ -93,8 +93,8 @@ export default function CreatorProfile() {
 
       {/* DROPS / PRODUCTS */}
       <div>
-        <h2 className="text-3xl border-b border-border pb-4 mb-8">
-          ACTIVE DROPS <span className="text-muted-foreground text-xl">({publishedProducts.length})</span>
+        <h2 className="text-2xl md:text-3xl border-b border-border pb-4 mb-6 md:mb-8">
+          ACTIVE DROPS <span className="text-muted-foreground text-lg md:text-xl">({publishedProducts.length})</span>
         </h2>
 
         {publishedProducts.length > 0 ? (

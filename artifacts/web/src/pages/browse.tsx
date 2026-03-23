@@ -26,10 +26,10 @@ export default function Browse() {
   }) || [];
 
   return (
-    <div className="flex flex-col px-4 py-8">
+    <div className="flex flex-col px-4 py-6 md:py-8">
       
-      <div className="mb-8">
-        <h1 className="text-4xl md:text-5xl mb-2">DIRECTORY</h1>
+      <div className="mb-6 md:mb-8">
+        <h1 className="text-3xl md:text-5xl mb-2">DIRECTORY</h1>
         {queryParam && <p className="text-muted-foreground uppercase tracking-widest text-sm">Searching for: <span className="text-foreground font-bold">"{queryParam}"</span></p>}
       </div>
 

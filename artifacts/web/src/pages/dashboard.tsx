@@ -6,7 +6,7 @@ import { REGIONS, CATEGORIES } from '@/lib/constants';
 import { Button, Input, Label, Badge } from '@/components/ui-elements';
 import { useScrapeUrl } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Trash2, Globe, Plus, X } from 'lucide-react';
+import { Loader2, Trash2, Globe, Plus, X, Package, Settings, LogOut, Pencil, Eye, EyeOff } from 'lucide-react';
 import type { Product, SocialLink } from '@/lib/supabase';
 
 const MAX_PUBLISHED = 5;
@@ -325,10 +325,47 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="flex flex-col md:flex-row gap-8 px-4 py-8">
+    <div className="flex flex-col md:flex-row gap-0 md:gap-8 md:px-4 md:py-8">
 
-      {/* SIDEBAR */}
-      <div className="w-full md:w-64 flex flex-col gap-2 shrink-0">
+      {/* MOBILE TAB STRIP — visible on mobile only, sticky below nav */}
+      <div className="md:hidden sticky top-16 z-30 bg-background/95 backdrop-blur-md border-b border-border">
+        <div className="flex">
+          <button
+            onClick={() => { setActiveTab('products'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}
+            className={`flex-1 flex flex-col items-center gap-1 py-3 px-2 text-[9px] font-bold uppercase tracking-widest border-r border-border transition-colors ${activeTab === 'products' || activeTab === 'edit' ? 'text-primary bg-primary/5' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            <Package className="w-4 h-4" />
+            <span>Drops</span>
+          </button>
+          <button
+            onClick={() => { if (!atLimit) { setActiveTab('add'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); } }}
+            disabled={atLimit}
+            className={`flex-1 flex flex-col items-center gap-1 py-3 px-2 text-[9px] font-bold uppercase tracking-widest border-r border-border transition-colors ${
+              atLimit ? 'opacity-40 cursor-not-allowed text-muted-foreground' : activeTab === 'add' ? 'text-primary bg-primary/5' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            <span>{atLimit ? `${MAX_PUBLISHED}/${MAX_PUBLISHED}` : 'Add'}</span>
+          </button>
+          <button
+            onClick={() => { setActiveTab('profile'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}
+            className={`flex-1 flex flex-col items-center gap-1 py-3 px-2 text-[9px] font-bold uppercase tracking-widest border-r border-border transition-colors ${activeTab === 'profile' ? 'text-primary bg-primary/5' : 'text-muted-foreground hover:text-foreground'}`}
+          >
+            <Settings className="w-4 h-4" />
+            <span>Profile</span>
+          </button>
+          <button
+            onClick={signOut}
+            className="flex-1 flex flex-col items-center gap-1 py-3 px-2 text-[9px] font-bold uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* DESKTOP SIDEBAR — hidden on mobile */}
+      <div className="hidden md:flex w-64 flex-col gap-2 shrink-0">
         <h2 className="font-display text-2xl mb-4 px-4">WORKSPACE</h2>
 
         <button
@@ -378,7 +415,7 @@ export default function Dashboard() {
       </div>
 
       {/* MAIN CONTENT */}
-      <div className="flex-1 bg-card brutalist-border p-6 md:p-8 min-h-[500px]">
+      <div className="flex-1 bg-card md:brutalist-border p-4 md:p-8 min-h-[500px]">
 
         {/* MY DROPS */}
         {activeTab === 'products' && (
@@ -394,31 +431,46 @@ export default function Dashboard() {
                 {[1,2].map(i => <div key={i} className="h-24 bg-secondary" />)}
               </div>
             ) : products && products.length > 0 ? (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 {products.map(p => (
-                  <div key={p.id} className="flex flex-col sm:flex-row gap-4 bg-background brutalist-border p-4 items-center">
+                  <div key={p.id} className="flex flex-row gap-3 bg-background brutalist-border p-3 md:p-4 items-center">
                     {p.image_url ? (
-                      <img src={p.image_url} alt={p.title} className="w-16 h-16 object-cover bg-secondary shrink-0" />
+                      <img src={p.image_url} alt={p.title} className="w-12 h-12 md:w-16 md:h-16 object-cover bg-secondary shrink-0" />
                     ) : (
-                      <div className="w-16 h-16 bg-secondary flex items-center justify-center shrink-0">
-                        <Globe className="w-6 h-6 text-muted-foreground" />
+                      <div className="w-12 h-12 md:w-16 md:h-16 bg-secondary flex items-center justify-center shrink-0">
+                        <Globe className="w-5 h-5 text-muted-foreground" />
                       </div>
                     )}
-                    <div className="flex-1 min-w-0 w-full">
-                      <h4 className="font-bold truncate">{p.title}</h4>
-                      <p className="text-xs text-muted-foreground truncate">{p.external_url}</p>
-                      <div className="flex gap-2 mt-2">
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-bold truncate text-sm">{p.title}</h4>
+                      <p className="text-xs text-muted-foreground truncate hidden sm:block">{p.external_url}</p>
+                      <div className="flex gap-1.5 mt-1">
                         <Badge variant={p.published ? "primary" : "outline"}>{p.published ? "LIVE" : "DRAFT"}</Badge>
-                        <Badge>{CATEGORIES.find(c => c.slug === p.category)?.name || p.category}</Badge>
+                        <Badge className="hidden sm:inline-flex">{CATEGORIES.find(c => c.slug === p.category)?.name || p.category}</Badge>
                       </div>
                     </div>
-                    <div className="flex gap-2 w-full sm:w-auto mt-4 sm:mt-0 shrink-0">
-                      <Button variant="outline" className="flex-1 sm:flex-none px-3 text-xs" onClick={() => startEdit(p)}>
-                        EDIT
-                      </Button>
+                    {/* Mobile: icon-only buttons */}
+                    <div className="flex gap-1 shrink-0 sm:hidden">
+                      <button className="w-9 h-9 flex items-center justify-center border border-border hover:border-foreground transition-colors" onClick={() => startEdit(p)}>
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        className="w-9 h-9 flex items-center justify-center border border-border hover:border-foreground transition-colors disabled:opacity-40"
+                        disabled={!p.published && atLimit}
+                        onClick={() => togglePublish(p.id, p.published)}
+                      >
+                        {p.published ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                      <button className="w-9 h-9 flex items-center justify-center border border-destructive text-destructive hover:bg-destructive hover:text-destructive-foreground transition-colors" onClick={() => handleDeleteProduct(p.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {/* Desktop: labelled buttons */}
+                    <div className="hidden sm:flex gap-2 shrink-0">
+                      <Button variant="outline" className="px-3 text-xs" onClick={() => startEdit(p)}>EDIT</Button>
                       <Button
                         variant="outline"
-                        className="flex-1 sm:flex-none px-3 text-xs"
+                        className="px-3 text-xs"
                         disabled={!p.published && atLimit}
                         onClick={() => togglePublish(p.id, p.published)}
                       >
