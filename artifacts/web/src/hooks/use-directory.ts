@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase, type Profile, type Product } from '@/lib/supabase';
-import { getDailySeed, seededRandom } from '@/lib/utils';
+import { getDailyDateString, hashForSort } from '@/lib/utils';
 import { REGIONS } from '@/lib/constants';
 
 // --- STATS ---
@@ -51,13 +51,8 @@ export function useProfiles(filters?: { region?: string; category?: string }) {
       const featured = profiles.filter(p => p.is_featured);
       const nonFeatured = profiles.filter(p => !p.is_featured);
       
-      const seed = getDailySeed();
-      nonFeatured.sort((a, b) => {
-        // Create a unique hash for the seed combining daily seed and profile IDs
-        const hashA = seed + a.id.charCodeAt(0) + a.id.charCodeAt(a.id.length - 1);
-        const hashB = seed + b.id.charCodeAt(0) + b.id.charCodeAt(b.id.length - 1);
-        return seededRandom(hashA) - seededRandom(hashB);
-      });
+      const day = getDailyDateString();
+      nonFeatured.sort((a, b) => hashForSort(day + a.id) - hashForSort(day + b.id));
 
       return { featured, all: [...featured, ...nonFeatured] };
     }

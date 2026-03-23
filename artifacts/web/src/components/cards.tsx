@@ -86,7 +86,6 @@ export function ProductCard({ product, creatorName }: { product: Product, creato
           {product.description}
         </p>
         
-        {/* CRITICAL: Outbound link goes through API redirect */}
         <a 
           href={`/api/redirect?productId=${product.id}`}
           target="_blank"

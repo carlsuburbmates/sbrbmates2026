@@ -38,6 +38,19 @@ router.get("/redirect", async (req, res) => {
     return;
   }
 
+  let dest: URL;
+  try {
+    dest = new URL(product.external_url);
+  } catch {
+    res.status(422).json({ error: "Stored product URL is malformed" });
+    return;
+  }
+
+  if (dest.protocol !== "http:" && dest.protocol !== "https:") {
+    res.status(422).json({ error: "Destination URL has an unsupported scheme" });
+    return;
+  }
+
   const { error: clickError } = await supabase
     .from("outbound_clicks")
     .insert({ product_id: productId });
@@ -45,7 +58,7 @@ router.get("/redirect", async (req, res) => {
     req.log.warn({ clickError, productId }, "Failed to log outbound click");
   }
 
-  res.redirect(302, product.external_url);
+  res.redirect(302, dest.href);
 });
 
 export default router;
