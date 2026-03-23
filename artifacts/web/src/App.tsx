@@ -9,6 +9,7 @@ import Browse from "@/pages/browse";
 import CreatorProfile from "@/pages/profile";
 import Dashboard from "@/pages/dashboard";
 import { Login, Signup } from "@/pages/auth";
+import { AuthCallback } from "@/pages/auth-callback";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -29,6 +30,7 @@ function AppRoutes() {
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/auth/login" element={<Login />} />
       <Route path="/auth/signup" element={<Signup />} />
+      <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

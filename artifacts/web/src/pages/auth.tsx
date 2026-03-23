@@ -1,109 +1,113 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Auth } from '@supabase/auth-ui-react';
+import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { supabase } from '@/lib/supabase';
-import { Button, Input, Label } from '@/components/ui-elements';
-import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
 
-export function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+const BASE = import.meta.env.BASE_URL?.replace(/\/$/, '') ?? '';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const BRAND_VARS: any = {
+  brand_color: '#b5ff4d',
+  brand_button_text: '#0a0a0a',
+  brand_accent_color: '#b5ff4d',
+  default_button_background: '#b5ff4d',
+  default_button_background_hover: '#9ee039',
+  default_button_border: 'transparent',
+  default_button_text_color: '#0a0a0a',
+  divider_background: '#2a2a2a',
+  input_background: '#111',
+  input_border: '#2a2a2a',
+  input_border_focus: '#b5ff4d',
+  input_border_hover: '#444',
+  input_text_color: '#f5f5f5',
+  input_label_color: '#aaa',
+  input_placeholder_color: '#555',
+  message_text_color: '#f5f5f5',
+  message_error_text_color: '#ff6b6b',
+  anchor_text_color: '#b5ff4d',
+  anchor_text_hover_color: '#9ee039',
+  background_color: 'transparent',
+};
+
+function AuthShell({ title, view }: { title: string; view: 'magic_link' | 'sign_in' }) {
+  const { session, loading } = useAuth();
   const navigate = useNavigate();
-  const { toast } = useToast();
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      toast({ title: "Login Failed", description: error.message, variant: "destructive" });
-    } else {
-      navigate('/dashboard');
-    }
-    setLoading(false);
-  };
+  useEffect(() => {
+    if (!loading && session) navigate('/dashboard');
+  }, [session, loading, navigate]);
 
-  const handleMagicLink = async () => {
-    if (!email) { toast({ title: "Enter email first", variant: "destructive" }); return; }
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({ email });
-    if (error) {
-      toast({ title: "Failed", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Magic Link Sent", description: "Check your inbox." });
-    }
-    setLoading(false);
-  };
+  const redirectTo = `${window.location.origin}${BASE}/auth/callback`;
 
   return (
     <div className="max-w-md mx-auto w-full py-20 px-4">
       <div className="bg-card brutalist-border p-8">
-        <h1 className="text-3xl font-display mb-6">CREATOR LOGIN</h1>
-        <form onSubmit={handleLogin} className="flex flex-col gap-4">
-          <div>
-            <Label>EMAIL</Label>
-            <Input type="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          </div>
-          <div>
-            <Label>PASSWORD</Label>
-            <Input type="password" value={password} onChange={e => setPassword(e.target.value)} />
-          </div>
-          <Button type="submit" disabled={loading} className="mt-4">LOGIN</Button>
-        </form>
-        
-        <div className="relative my-8 border-t border-border">
-          <span className="absolute left-1/2 -translate-x-1/2 -top-3 bg-card px-2 text-xs font-bold text-muted-foreground">OR</span>
-        </div>
-        
-        <Button variant="outline" className="w-full" onClick={handleMagicLink} disabled={loading}>
-          SEND MAGIC LINK
-        </Button>
-        
-        <p className="mt-6 text-center text-xs text-muted-foreground uppercase tracking-widest">
-          New here? <a href="/auth/signup" className="text-primary hover:underline font-bold">Create Account</a>
+        <h1 className="text-3xl font-display mb-2">{title}</h1>
+        <p className="text-xs text-muted-foreground uppercase tracking-widest mb-8">
+          No password required — we'll email you a sign-in link.
         </p>
+        <Auth
+          supabaseClient={supabase}
+          view={view}
+          providers={['google']}
+          appearance={{
+            theme: ThemeSupa,
+            variables: { default: BRAND_VARS },
+            style: {
+              container: { gap: '12px' },
+              button: {
+                fontFamily: 'var(--font-display, monospace)',
+                fontWeight: '700',
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase',
+                borderRadius: '0',
+              },
+              input: { borderRadius: '0', fontFamily: 'inherit' },
+              label: {
+                fontFamily: 'var(--font-display, monospace)',
+                fontSize: '0.7rem',
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+              },
+              anchor: { fontWeight: '700' },
+            },
+          }}
+          localization={{
+            variables: {
+              magic_link: {
+                email_input_label: 'YOUR EMAIL',
+                email_input_placeholder: 'creator@example.com',
+                button_label: 'SEND MAGIC LINK',
+                loading_button_label: 'SENDING...',
+                link_text: 'Send a magic link instead',
+                confirmation_text: 'Check your inbox for a sign-in link',
+              },
+              sign_in: {
+                email_label: 'YOUR EMAIL',
+                password_label: 'PASSWORD',
+                button_label: 'SIGN IN',
+                loading_button_label: 'SIGNING IN...',
+                link_text: 'Already have an account? Sign in',
+                email_input_placeholder: 'creator@example.com',
+                password_input_placeholder: '',
+              },
+            },
+          }}
+          redirectTo={redirectTo}
+          showLinks={true}
+          magicLink={true}
+        />
       </div>
     </div>
   );
 }
 
+export function Login() {
+  return <AuthShell title="CREATOR LOGIN" view="magic_link" />;
+}
+
 export function Signup() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const { toast } = useToast();
-
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    const { error } = await supabase.auth.signUp({ email, password });
-    if (error) {
-      toast({ title: "Signup Failed", description: error.message, variant: "destructive" });
-    } else {
-      toast({ title: "Success!", description: "Check your email to verify your account." });
-    }
-    setLoading(false);
-  };
-
-  return (
-    <div className="max-w-md mx-auto w-full py-20 px-4">
-      <div className="bg-card brutalist-border p-8">
-        <h1 className="text-3xl font-display mb-6">JOIN THE DIRECTORY</h1>
-        <form onSubmit={handleSignup} className="flex flex-col gap-4">
-          <div>
-            <Label>EMAIL</Label>
-            <Input type="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          </div>
-          <div>
-            <Label>PASSWORD</Label>
-            <Input type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} />
-          </div>
-          <Button type="submit" disabled={loading} className="mt-4">CREATE ACCOUNT</Button>
-        </form>
-        <p className="mt-6 text-center text-xs text-muted-foreground uppercase tracking-widest">
-          Already registered? <a href="/auth/login" className="text-primary hover:underline font-bold">Login</a>
-        </p>
-      </div>
-    </div>
-  );
+  return <AuthShell title="JOIN THE DIRECTORY" view="magic_link" />;
 }
