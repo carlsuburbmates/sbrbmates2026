@@ -1,0 +1,59 @@
+1. Summary
+Here is the finalized specification for the Creator Profiles, Product Onboarding, and Featured Placements. This block acts as the official addendum to your SSOT (README.md) and Technical Blueprint (ARCHITECTURE.md). It locks in the strict limits, progressive enhancement UX, and scarcity mechanics required for your MVP.
+2. Detailed Breakdown: SSOT Addendum
+You can copy this directly into your documentation to ensure neither you nor your local AI agent forgets these constraints during execution.
+## 11) Creator Profiles (The "Mini-Site")
+
+### 11.1 Profile Anatomy
+The creator profile is a highly curated, read-only funnel designed to drive traffic to external stores. 
+* **Visuals:** Standard circular avatar and an optional cover image.
+* **Metadata:** Creator Name, Metro Region tag (e.g., "📍 Northern Metro"), and the ABN Trust Badge (simple checkmark if the 11-digit regex passes).
+* **Bio Constraint:** Strictly clamped to a maximum of 3 lines on mobile to prevent wall-of-text fatigue.
+* **Social Proof:** Strictly capped at 2 external outbound links (e.g., Twitter, Personal Website).
+
+### 11.2 Banned Profile Features
+* **No Messaging:** Visitors cannot contact creators through the platform.
+* **No Reviews/Ratings:** Eliminates moderation overhead.
+* **No Social Mechanics:** No "Follower" or "Like" counts. This is a directory, not a social network.
+
+---
+
+## 12) Product Limits & Onboarding Workflow
+
+### 12.1 The "Top 5" Constraint
+* **Rule:** A creator may only have a maximum of **5 published products** on their profile at any given time.
+* **Why:** Enforces a premium "highlight reel" standard and prevents infinite scrolling on mobile devices.
+
+### 12.2 Progressive Enhancement Onboarding
+The product addition workflow must function perfectly even if backend scraping fails or is blocked by external platforms.
+1. **The Trigger:** Creator clicks "Add Drop." (Button is disabled/hidden if the 5-product limit is reached).
+2. **The Magic Link (Autofill):** A URL input requests a Gumroad/Stripe link. If provided, the `/api/scrape` endpoint fetches `og:title`, `og:image`, and `og:description` to autofill the form.
+3. **The Manual Core:** The form must always allow manual entry and editing of:
+    * Title
+    * Description (frontend clamped to 2 lines on product cards)
+    * Cover Image (URL or upload)
+    * Destination URL (The mandatory outbound link)
+    * Umbrella Category (Selected from the 6 approved categories, plus "Other")
+4. **The Card CTA:** The published product card strictly features one call-to-action: "View Drop ↗", which routes securely through the `/api/redirect` endpoint.
+
+---
+
+## 13) Featured Placements & Scarcity Model
+
+### 13.1 Scarcity Caps
+* **Rule:** There is a strict maximum of **3 Featured Creators per Region** at any given time.
+* **Why:** Capping inventory guarantees high visibility for paying creators and prevents the directory from looking like a billboard.
+
+### 13.2 Visual Treatment
+* **Rule:** Featured profiles receive a subtle 5% background tint of the primary brand color and a minimal "Featured" badge.
+* **Banned:** Glowing borders, massive "AD" tags, or aggressive pop-ups that violate the quiet, premium design system.
+
+### 13.3 The Fair Rotation Rule
+* **Placement:** Featured creators are pinned to the top row of their respective Region or Category views.
+* **Rotation:** To ensure equitable exposure, the database query must randomize the order (`ORDER BY random()`) of the 3 featured creators on every single page load.
+
+3. Sources
+ * Synthesized from MVP scarcity limits and progressive enhancement UX discussions.
+Integrity Footer: VERIFIED (Constraints accurately reflect the 5-product limit, 3-slot featured cap, and manual fallback workflows) | SUPPORTED (Ready to be appended to the SSOT/Blueprint)
+With these rules formally documented, every single conceptual gap in your product architecture is sealed. You now have a complete, bulletproof spec.
+Are we officially ready to send that execution prompt to Antigravity to build /api/redirect and the outbound_clicks table?
