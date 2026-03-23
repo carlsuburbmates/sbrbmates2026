@@ -24,7 +24,7 @@ export function Login() {
   };
 
   const handleMagicLink = async () => {
-    if (!email) return toast({ title: "Enter email first", variant: "destructive" });
+    if (!email) { toast({ title: "Enter email first", variant: "destructive" }); return; }
     setLoading(true);
     const { error } = await supabase.auth.signInWithOtp({ email });
     if (error) {

@@ -192,7 +192,7 @@ export function useRegionCapacity(regionSlug: string) {
     queryKey: ['region-capacity', regionSlug],
     queryFn: async () => {
       const region = REGIONS.find(r => r.slug === regionSlug);
-      if (!region) return { isFull: false };
+      if (!region) return { isFull: false, count: 0, cap: 3 };
       
       const { count, error } = await supabase
         .from('profiles')
@@ -201,7 +201,18 @@ export function useRegionCapacity(regionSlug: string) {
         .eq('is_featured', true);
         
       if (error) throw error;
-      return { isFull: (count || 0) >= region.featuredSlotsCap };
+      return { isFull: (count || 0) >= region.featuredSlotsCap, count: count || 0, cap: region.featuredSlotsCap };
+    }
+  });
+}
+
+export function useJoinWaitlist() {
+  return useMutation({
+    mutationFn: async ({ email, regionId }: { email: string; regionId: string }) => {
+      const { error } = await supabase
+        .from('waitlist')
+        .insert({ email, region_id: regionId });
+      if (error) throw error;
     }
   });
 }

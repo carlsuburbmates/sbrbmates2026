@@ -4,6 +4,46 @@ import { ScrapeUrlBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
+const BLOCKED_HOSTNAMES = new Set([
+  "localhost",
+  "127.0.0.1",
+  "0.0.0.0",
+  "::1",
+]);
+
+const PRIVATE_IP_RE =
+  /^(10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|fc00:|fe80:)/i;
+
+function isSafeUrl(rawUrl: string): { safe: boolean; reason?: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return { safe: false, reason: "Invalid URL" };
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { safe: false, reason: "Only http and https URLs are allowed" };
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+
+  if (BLOCKED_HOSTNAMES.has(hostname)) {
+    return { safe: false, reason: "URL hostname is not allowed" };
+  }
+
+  if (PRIVATE_IP_RE.test(hostname)) {
+    return { safe: false, reason: "Private/internal IP addresses are not allowed" };
+  }
+
+  // Block AWS metadata endpoint
+  if (hostname === "169.254.169.254" || hostname === "metadata.google.internal") {
+    return { safe: false, reason: "Cloud metadata endpoints are not allowed" };
+  }
+
+  return { safe: true };
+}
+
 router.post("/scrape", async (req, res) => {
   const parsed = ScrapeUrlBody.safeParse(req.body);
   if (!parsed.success) {
@@ -12,6 +52,12 @@ router.post("/scrape", async (req, res) => {
   }
 
   const { url } = parsed.data;
+
+  const safety = isSafeUrl(url);
+  if (!safety.safe) {
+    res.status(422).json({ error: safety.reason ?? "URL is not allowed" });
+    return;
+  }
 
   let html: string;
   try {
@@ -46,8 +92,8 @@ router.post("/scrape", async (req, res) => {
     $(`meta[name="${property}"]`).attr("content") ??
     null;
 
-  const title =
-    getOg("og:title") ?? $("title").first().text().trim() ?? null;
+  const rawTitle = getOg("og:title") ?? $("title").first().text().trim();
+  const title = rawTitle || null;
 
   const description = getOg("og:description") ?? getOg("description") ?? null;
 

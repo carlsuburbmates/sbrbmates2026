@@ -3,8 +3,31 @@
 -- Run this in Supabase Studio → SQL Editor
 -- ============================================================
 
--- Enable UUID extension (usually already enabled)
 create extension if not exists "pgcrypto";
+
+-- ============================================================
+-- REGIONS — Melbourne metro regions (seed data)
+-- ============================================================
+create table if not exists public.regions (
+  slug         text primary key,
+  name         text not null,
+  featured_cap integer not null default 3
+);
+
+-- Seed the 6 regions
+insert into public.regions (slug, name, featured_cap) values
+  ('inner-metro',    'Inner Metro',     3),
+  ('inner-south-east','Inner South-east', 3),
+  ('western',        'Western',         3),
+  ('northern',       'Northern',        3),
+  ('eastern',        'Eastern',         3),
+  ('southern',       'Southern',        3)
+on conflict (slug) do nothing;
+
+-- RLS — read-only for everyone
+alter table public.regions enable row level security;
+create policy "Anyone can read regions"
+  on public.regions for select using (true);
 
 -- ============================================================
 -- PROFILES — Creator accounts (linked to auth.users)
@@ -15,32 +38,27 @@ create table if not exists public.profiles (
   bio          text,
   avatar_url   text,
   slug         text unique not null,
-  region_id    text,                          -- matches REGIONS slug (e.g. 'inner-metro')
+  region_id    text references public.regions(slug),
   has_abn      boolean not null default false,
   is_featured  boolean not null default false,
   status       text not null default 'draft' check (status in ('draft', 'published')),
   created_at   timestamptz not null default now()
 );
 
--- RLS
 alter table public.profiles enable row level security;
 
--- Anyone can read published profiles
 create policy "Public can read published profiles"
   on public.profiles for select
   using (status = 'published');
 
--- Creators can read their own (even draft)
 create policy "Creators can read own profile"
   on public.profiles for select
   using (auth.uid() = id);
 
--- Creators can insert their own profile
 create policy "Creators can insert own profile"
   on public.profiles for insert
   with check (auth.uid() = id);
 
--- Creators can update their own profile
 create policy "Creators can update own profile"
   on public.profiles for update
   using (auth.uid() = id)
@@ -55,22 +73,19 @@ create table if not exists public.products (
   title          text not null,
   description    text,
   image_url      text,
-  external_url   text not null,              -- never exposed directly to browser
-  category       text not null,              -- matches CATEGORIES slug
-  category_other text,                       -- only populated when category = 'other'
+  external_url   text not null,
+  category       text not null,
+  category_other text,
   published      boolean not null default false,
   created_at     timestamptz not null default now()
 );
 
--- RLS
 alter table public.products enable row level security;
 
--- Anyone can read published products
 create policy "Public can read published products"
   on public.products for select
   using (published = true);
 
--- Creators can read all their own products (including drafts)
 create policy "Creators can read own products"
   on public.products for select
   using (
@@ -80,7 +95,6 @@ create policy "Creators can read own products"
     )
   );
 
--- Creators can insert products for their own profile
 create policy "Creators can insert own products"
   on public.products for insert
   with check (
@@ -90,7 +104,6 @@ create policy "Creators can insert own products"
     )
   );
 
--- Creators can update their own products
 create policy "Creators can update own products"
   on public.products for update
   using (
@@ -100,7 +113,6 @@ create policy "Creators can update own products"
     )
   );
 
--- Creators can delete their own products
 create policy "Creators can delete own products"
   on public.products for delete
   using (
@@ -111,7 +123,7 @@ create policy "Creators can delete own products"
   );
 
 -- ============================================================
--- OUTBOUND_CLICKS — Click tracking (written by API server)
+-- OUTBOUND_CLICKS — Click tracking (server-side only)
 -- ============================================================
 create table if not exists public.outbound_clicks (
   id          uuid primary key default gen_random_uuid(),
@@ -119,15 +131,12 @@ create table if not exists public.outbound_clicks (
   clicked_at  timestamptz not null default now()
 );
 
--- RLS — service role only (API server uses anon key but with insert policy)
 alter table public.outbound_clicks enable row level security;
 
--- Allow anon to insert (tracked server-side via API, not direct browser access)
 create policy "Anon can insert clicks"
   on public.outbound_clicks for insert
   with check (true);
 
--- Creators can read click counts for their own products
 create policy "Creators can read own product clicks"
   on public.outbound_clicks for select
   using (
@@ -139,18 +148,33 @@ create policy "Creators can read own product clicks"
   );
 
 -- ============================================================
--- INDEXES for performance
+-- WAITLIST — Email capture when featured slots are full
 -- ============================================================
-create index if not exists idx_profiles_slug on public.profiles(slug);
-create index if not exists idx_profiles_region on public.profiles(region_id);
-create index if not exists idx_profiles_status on public.profiles(status);
-create index if not exists idx_products_profile_id on public.products(profile_id);
-create index if not exists idx_products_category on public.products(category);
-create index if not exists idx_outbound_clicks_product_id on public.outbound_clicks(product_id);
+create table if not exists public.waitlist (
+  id         uuid primary key default gen_random_uuid(),
+  email      text not null,
+  region_id  text references public.regions(slug),
+  created_at timestamptz not null default now()
+);
+
+alter table public.waitlist enable row level security;
+
+create policy "Anyone can join waitlist"
+  on public.waitlist for insert
+  with check (true);
 
 -- ============================================================
--- Auto-create profile on signup (optional trigger)
--- Removes the need for a separate profile creation step
+-- INDEXES
+-- ============================================================
+create index if not exists idx_profiles_slug      on public.profiles(slug);
+create index if not exists idx_profiles_region    on public.profiles(region_id);
+create index if not exists idx_profiles_status    on public.profiles(status);
+create index if not exists idx_products_profile   on public.products(profile_id);
+create index if not exists idx_products_category  on public.products(category);
+create index if not exists idx_clicks_product     on public.outbound_clicks(product_id);
+
+-- ============================================================
+-- TRIGGER: Auto-create profile on signup
 -- ============================================================
 create or replace function public.handle_new_user()
 returns trigger
@@ -171,6 +195,7 @@ begin
 end;
 $$;
 
-create or replace trigger on_auth_user_created
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
