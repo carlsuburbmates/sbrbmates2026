@@ -19,11 +19,15 @@ export const supabase = createClient(
   supabaseAnonKey ?? 'placeholder-anon-key'
 );
 
+export type SocialLink = { label: string; url: string };
+
 export type Profile = {
   id: string;
   name: string;
   bio: string | null;
   avatar_url: string | null;
+  cover_image_url: string | null;
+  social_links: SocialLink[];
   slug: string;
   region_id: string | null;
   has_abn: boolean;

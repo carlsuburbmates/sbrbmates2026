@@ -18,7 +18,7 @@ export function CreatorCard({ profile }: { profile: Profile & { products?: { cat
 
   return (
     <Link to={`/creator/${profile.slug}`}>
-      <div className="group bg-card brutalist-border p-4 hover:border-primary transition-colors cursor-pointer h-full flex flex-col relative overflow-hidden">
+      <div className={`group brutalist-border p-4 hover:border-primary transition-colors cursor-pointer h-full flex flex-col relative overflow-hidden ${profile.is_featured ? 'bg-[rgba(181,255,77,0.05)]' : 'bg-card'}`}>
         {profile.is_featured && (
           <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-1 flex items-center gap-1 z-10">
             <Star className="w-3 h-3 fill-current" /> FEATURED
@@ -92,7 +92,7 @@ export function ProductCard({ product, creatorName }: { product: Product, creato
           rel="noopener noreferrer"
           className="w-full px-4 py-2 bg-secondary text-foreground text-xs font-bold uppercase tracking-widest text-center brutalist-border hover:bg-primary hover:text-primary-foreground hover:border-primary transition-colors flex items-center justify-center gap-2 mt-auto"
         >
-          View / Get <ArrowUpRight className="w-4 h-4" />
+          View Drop <ArrowUpRight className="w-4 h-4" />
         </a>
       </div>
     </div>

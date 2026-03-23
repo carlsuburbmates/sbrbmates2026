@@ -6,8 +6,11 @@ import { REGIONS, CATEGORIES } from '@/lib/constants';
 import { Button, Input, Label, Badge } from '@/components/ui-elements';
 import { useScrapeUrl } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Trash2, Globe } from 'lucide-react';
-import type { Product } from '@/lib/supabase';
+import { Loader2, Trash2, Globe, Plus, X } from 'lucide-react';
+import type { Product, SocialLink } from '@/lib/supabase';
+
+const MAX_PUBLISHED = 5;
+const MAX_SOCIAL_LINKS = 2;
 
 type ProductFormState = {
   title: string;
@@ -36,8 +39,9 @@ export default function Dashboard() {
 
   const updateProfile = useUpdateProfile();
   const [profileForm, setProfileForm] = useState({
-    name: '', bio: '', avatar_url: '', region_id: '', slug: '', has_abn: false, abn_number: ''
+    name: '', bio: '', avatar_url: '', cover_image_url: '', region_id: '', slug: '', has_abn: false, abn_number: '',
   });
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>([]);
 
   useEffect(() => {
     if (profile) {
@@ -45,11 +49,13 @@ export default function Dashboard() {
         name: profile.name || '',
         bio: profile.bio || '',
         avatar_url: profile.avatar_url || '',
+        cover_image_url: profile.cover_image_url || '',
         region_id: profile.region_id || '',
         slug: profile.slug || '',
         has_abn: profile.has_abn || false,
         abn_number: '',
       });
+      setSocialLinks(Array.isArray(profile.social_links) ? profile.social_links.slice(0, MAX_SOCIAL_LINKS) : []);
     }
   }, [profile]);
 
@@ -61,7 +67,9 @@ export default function Dashboard() {
   const [scrapeUrl, setScrapeUrl] = useState('');
   const [productForm, setProductForm] = useState<ProductFormState>(EMPTY_PRODUCT_FORM);
 
-  // When switching to edit mode, populate form from product
+  const publishedCount = products?.filter(p => p.published).length ?? 0;
+  const atLimit = publishedCount >= MAX_PUBLISHED;
+
   const startEdit = (product: Product) => {
     setEditingProduct(product);
     setProductForm({
@@ -96,6 +104,8 @@ export default function Dashboard() {
         name: profileForm.name,
         bio: profileForm.bio,
         avatar_url: profileForm.avatar_url,
+        cover_image_url: profileForm.cover_image_url || null,
+        social_links: socialLinks,
         region_id: profileForm.region_id,
         slug: profileForm.slug || profileForm.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         has_abn: profileForm.has_abn,
@@ -133,6 +143,10 @@ export default function Dashboard() {
       setActiveTab('profile');
       return;
     }
+    if (atLimit && productForm.published) {
+      toast({ title: "5-drop limit reached", description: "Unpublish an existing drop first.", variant: "destructive" });
+      return;
+    }
     try {
       await createProduct.mutateAsync({ profile_id: profile.id, ...productForm });
       toast({ title: "Drop Created!" });
@@ -148,6 +162,10 @@ export default function Dashboard() {
   const handleProductEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
+    if (atLimit && productForm.published && !editingProduct.published) {
+      toast({ title: "5-drop limit reached", description: "Unpublish an existing drop first.", variant: "destructive" });
+      return;
+    }
     try {
       await updateProduct.mutateAsync({ id: editingProduct.id, ...productForm });
       toast({ title: "Drop Updated!" });
@@ -161,6 +179,10 @@ export default function Dashboard() {
   };
 
   const togglePublish = async (id: string, currentStatus: boolean) => {
+    if (!currentStatus && atLimit) {
+      toast({ title: "5-drop limit reached", description: "Unpublish another drop first.", variant: "destructive" });
+      return;
+    }
     try {
       await updateProduct.mutateAsync({ id, published: !currentStatus });
     } catch {
@@ -179,90 +201,124 @@ export default function Dashboard() {
     }
   };
 
-  const ProductFormFields = ({ onSubmit, isPending, submitLabel }: {
+  const addSocialLink = () => {
+    if (socialLinks.length < MAX_SOCIAL_LINKS) {
+      setSocialLinks([...socialLinks, { label: '', url: '' }]);
+    }
+  };
+
+  const updateSocialLink = (index: number, field: keyof SocialLink, value: string) => {
+    const updated = [...socialLinks];
+    updated[index] = { ...updated[index], [field]: value };
+    setSocialLinks(updated);
+  };
+
+  const removeSocialLink = (index: number) => {
+    setSocialLinks(socialLinks.filter((_, i) => i !== index));
+  };
+
+  const ProductFormFields = ({ onSubmit, isPending, submitLabel, isAdd = false }: {
     onSubmit: (e: React.FormEvent) => void;
     isPending: boolean;
     submitLabel: string;
-  }) => (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6">
-      <div className="bg-secondary p-6 mb-2 brutalist-border">
-        <Label>PASTE STORE/PRODUCT URL TO AUTO-FILL</Label>
-        <div className="flex gap-2 mt-2">
-          <Input value={scrapeUrl} onChange={e => setScrapeUrl(e.target.value)} placeholder="https://yourstore.com/item" className="bg-background" />
-          <Button type="button" onClick={handleScrape} disabled={scrapeMutation.isPending || !scrapeUrl}>
-            {scrapeMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "FETCH"}
+    isAdd?: boolean;
+  }) => {
+    if (isAdd && atLimit) {
+      return (
+        <div className="py-16 text-center brutalist-border border-dashed flex flex-col items-center gap-4">
+          <p className="text-2xl font-display">LIMIT REACHED</p>
+          <p className="text-sm text-muted-foreground uppercase tracking-widest max-w-xs">
+            You have {MAX_PUBLISHED} published drops — the maximum allowed. Unpublish or delete one to add a new drop.
+          </p>
+          <Button variant="outline" onClick={() => setActiveTab('products')}>MANAGE DROPS</Button>
+        </div>
+      );
+    }
+
+    return (
+      <form onSubmit={onSubmit} className="flex flex-col gap-6">
+        <div className="bg-secondary p-6 mb-2 brutalist-border">
+          <Label>PASTE STORE/PRODUCT URL TO AUTO-FILL</Label>
+          <div className="flex gap-2 mt-2">
+            <Input value={scrapeUrl} onChange={e => setScrapeUrl(e.target.value)} placeholder="https://yourstore.com/item" className="bg-background" />
+            <Button type="button" onClick={handleScrape} disabled={scrapeMutation.isPending || !scrapeUrl}>
+              {scrapeMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "FETCH"}
+            </Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground mt-2 uppercase tracking-widest">Auto-extracts title, description, and image.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <Label>TITLE</Label>
+            <Input required value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} />
+          </div>
+          <div>
+            <Label>EXTERNAL URL</Label>
+            <Input required type="url" value={productForm.external_url} onChange={e => setProductForm({...productForm, external_url: e.target.value})} />
+          </div>
+        </div>
+
+        <div>
+          <Label>DESCRIPTION</Label>
+          <textarea
+            required
+            className="w-full bg-background border-2 border-border p-3 text-sm focus:outline-none focus:border-primary min-h-[100px]"
+            value={productForm.description}
+            onChange={e => setProductForm({...productForm, description: e.target.value})}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <Label>IMAGE URL</Label>
+            <Input value={productForm.image_url} onChange={e => setProductForm({...productForm, image_url: e.target.value})} placeholder="https://..." />
+            {productForm.image_url && (
+              <div className="mt-2 aspect-video w-32 bg-secondary brutalist-border overflow-hidden">
+                <img src={productForm.image_url} className="w-full h-full object-cover" alt="Preview" />
+              </div>
+            )}
+          </div>
+          <div>
+            <Label>CATEGORY</Label>
+            <select
+              className="w-full bg-background border-2 border-border p-3 text-sm focus:outline-none focus:border-primary h-[46px] rounded-none appearance-none"
+              value={productForm.category}
+              onChange={e => setProductForm({...productForm, category: e.target.value})}
+            >
+              {CATEGORIES.map(c => <option key={c.id} value={c.slug}>{c.name}</option>)}
+            </select>
+            {productForm.category === 'other' && (
+              <Input className="mt-2" placeholder="Specify category" value={productForm.category_other} onChange={e => setProductForm({...productForm, category_other: e.target.value})} />
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 pt-4 border-t border-border">
+          <input
+            type="checkbox"
+            id="publish-check"
+            checked={productForm.published}
+            onChange={e => setProductForm({...productForm, published: e.target.checked})}
+            className="w-5 h-5 cursor-pointer accent-primary"
+          />
+          <Label htmlFor="publish-check" className="mb-0 cursor-pointer">PUBLISH IMMEDIATELY</Label>
+          {atLimit && productForm.published && (
+            <span className="text-xs text-destructive uppercase tracking-widest">5-drop limit — unpublish one first</span>
+          )}
+        </div>
+
+        <div className="flex gap-3">
+          <Button type="submit" disabled={isPending}>
+            {isPending ? "SAVING..." : submitLabel}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => { setActiveTab('products'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}>
+            CANCEL
           </Button>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-2 uppercase tracking-widest">Auto-extracts title, description, and image.</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <Label>TITLE</Label>
-          <Input required value={productForm.title} onChange={e => setProductForm({...productForm, title: e.target.value})} />
-        </div>
-        <div>
-          <Label>EXTERNAL URL</Label>
-          <Input required type="url" value={productForm.external_url} onChange={e => setProductForm({...productForm, external_url: e.target.value})} />
-        </div>
-      </div>
-
-      <div>
-        <Label>DESCRIPTION</Label>
-        <textarea
-          required
-          className="w-full bg-background border-2 border-border p-3 text-sm focus:outline-none focus:border-primary min-h-[100px]"
-          value={productForm.description}
-          onChange={e => setProductForm({...productForm, description: e.target.value})}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <Label>IMAGE URL</Label>
-          <Input value={productForm.image_url} onChange={e => setProductForm({...productForm, image_url: e.target.value})} placeholder="https://..." />
-          {productForm.image_url && (
-            <div className="mt-2 aspect-video w-32 bg-secondary brutalist-border overflow-hidden">
-              <img src={productForm.image_url} className="w-full h-full object-cover" alt="Preview" />
-            </div>
-          )}
-        </div>
-        <div>
-          <Label>CATEGORY</Label>
-          <select
-            className="w-full bg-background border-2 border-border p-3 text-sm focus:outline-none focus:border-primary h-[46px] rounded-none appearance-none"
-            value={productForm.category}
-            onChange={e => setProductForm({...productForm, category: e.target.value})}
-          >
-            {CATEGORIES.map(c => <option key={c.id} value={c.slug}>{c.name}</option>)}
-          </select>
-          {productForm.category === 'other' && (
-            <Input className="mt-2" placeholder="Specify category" value={productForm.category_other} onChange={e => setProductForm({...productForm, category_other: e.target.value})} />
-          )}
-        </div>
-      </div>
-
-      <div className="flex items-center gap-3 pt-4 border-t border-border">
-        <input
-          type="checkbox"
-          id="publish-check"
-          checked={productForm.published}
-          onChange={e => setProductForm({...productForm, published: e.target.checked})}
-          className="w-5 h-5 cursor-pointer accent-primary"
-        />
-        <Label htmlFor="publish-check" className="mb-0 cursor-pointer">PUBLISH IMMEDIATELY</Label>
-      </div>
-
-      <div className="flex gap-3">
-        <Button type="submit" disabled={isPending}>
-          {isPending ? "SAVING..." : submitLabel}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => { setActiveTab('products'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}>
-          CANCEL
-        </Button>
-      </div>
-    </form>
-  );
+      </form>
+    );
+  };
 
   return (
     <div className="flex flex-col md:flex-row gap-8 px-4 py-8">
@@ -270,24 +326,47 @@ export default function Dashboard() {
       {/* SIDEBAR */}
       <div className="w-full md:w-64 flex flex-col gap-2 shrink-0">
         <h2 className="font-display text-2xl mb-4 px-4">WORKSPACE</h2>
-        {(['products', 'add', 'profile'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => { setActiveTab(tab); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}
-            className={`text-left px-4 py-3 uppercase tracking-widest text-sm font-bold brutalist-border transition-colors ${
-              activeTab === tab
-                ? tab === 'add' ? 'bg-primary text-primary-foreground border-primary' : 'bg-foreground text-background'
+
+        <button
+          onClick={() => { setActiveTab('products'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}
+          className={`text-left px-4 py-3 uppercase tracking-widest text-sm font-bold brutalist-border transition-colors ${activeTab === 'products' ? 'bg-foreground text-background' : 'bg-card hover:bg-secondary'}`}
+        >
+          My Drops
+        </button>
+
+        <button
+          onClick={() => { if (!atLimit) { setActiveTab('add'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); } }}
+          disabled={atLimit}
+          className={`text-left px-4 py-3 uppercase tracking-widest text-sm font-bold brutalist-border transition-colors ${
+            atLimit
+              ? 'opacity-40 cursor-not-allowed bg-card'
+              : activeTab === 'add'
+                ? 'bg-primary text-primary-foreground border-primary'
                 : 'bg-card hover:bg-secondary'
-            }`}
-          >
-            {tab === 'products' ? 'My Drops' : tab === 'add' ? '+ Add New Drop' : 'Profile Settings'}
-          </button>
-        ))}
+          }`}
+        >
+          {atLimit ? `+ Add New Drop (${MAX_PUBLISHED}/${MAX_PUBLISHED})` : '+ Add New Drop'}
+        </button>
+
+        <button
+          onClick={() => { setActiveTab('profile'); setEditingProduct(null); setProductForm(EMPTY_PRODUCT_FORM); }}
+          className={`text-left px-4 py-3 uppercase tracking-widest text-sm font-bold brutalist-border transition-colors ${activeTab === 'profile' ? 'bg-foreground text-background' : 'bg-card hover:bg-secondary'}`}
+        >
+          Profile Settings
+        </button>
+
         {activeTab === 'edit' && (
           <button className="text-left px-4 py-3 uppercase tracking-widest text-sm font-bold brutalist-border bg-foreground text-background">
             Edit Drop
           </button>
         )}
+
+        {atLimit && (
+          <p className="px-4 mt-2 text-[10px] text-primary uppercase tracking-widest">
+            {MAX_PUBLISHED}/{MAX_PUBLISHED} published drops — limit reached
+          </p>
+        )}
+
         <div className="mt-8 px-4">
           <p className="text-xs text-muted-foreground mb-4">Logged in as {user?.email}</p>
           <Button variant="outline" className="w-full text-xs" onClick={signOut}>Sign Out</Button>
@@ -302,7 +381,9 @@ export default function Dashboard() {
           <div>
             <h3 className="text-2xl mb-6 flex justify-between items-center border-b border-border pb-4">
               MANAGE DROPS
-              <Badge variant="outline">{products?.length || 0} TOTAL</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant={atLimit ? "primary" : "outline"}>{publishedCount}/{MAX_PUBLISHED} PUBLISHED</Badge>
+              </div>
             </h3>
             {productsLoading ? (
               <div className="animate-pulse space-y-4">
@@ -331,7 +412,12 @@ export default function Dashboard() {
                       <Button variant="outline" className="flex-1 sm:flex-none px-3 text-xs" onClick={() => startEdit(p)}>
                         EDIT
                       </Button>
-                      <Button variant="outline" className="flex-1 sm:flex-none px-3 text-xs" onClick={() => togglePublish(p.id, p.published)}>
+                      <Button
+                        variant="outline"
+                        className="flex-1 sm:flex-none px-3 text-xs"
+                        disabled={!p.published && atLimit}
+                        onClick={() => togglePublish(p.id, p.published)}
+                      >
                         {p.published ? "UNPUBLISH" : "PUBLISH"}
                       </Button>
                       <Button
@@ -358,7 +444,7 @@ export default function Dashboard() {
         {activeTab === 'add' && (
           <div>
             <h3 className="text-2xl mb-6 border-b border-border pb-4">ADD NEW DROP</h3>
-            <ProductFormFields onSubmit={handleProductSave} isPending={createProduct.isPending} submitLabel="SAVE DROP" />
+            <ProductFormFields onSubmit={handleProductSave} isPending={createProduct.isPending} submitLabel="SAVE DROP" isAdd />
           </div>
         )}
 
@@ -377,8 +463,10 @@ export default function Dashboard() {
           <div>
             <h3 className="text-2xl mb-6 border-b border-border pb-4">PROFILE SETTINGS</h3>
             <form onSubmit={handleProfileSave} className="flex flex-col gap-6 max-w-2xl">
+
+              {/* AVATAR */}
               <div className="flex items-center gap-6">
-                <div className="w-24 h-24 bg-secondary brutalist-border shrink-0 overflow-hidden">
+                <div className="w-24 h-24 bg-secondary brutalist-border shrink-0 overflow-hidden rounded-full">
                   {profileForm.avatar_url ? (
                     <img src={profileForm.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -393,6 +481,21 @@ export default function Dashboard() {
                 </div>
               </div>
 
+              {/* COVER IMAGE */}
+              <div>
+                <Label>COVER IMAGE URL <span className="text-muted-foreground font-normal normal-case tracking-normal">(optional)</span></Label>
+                <Input
+                  value={profileForm.cover_image_url}
+                  onChange={e => setProfileForm({...profileForm, cover_image_url: e.target.value})}
+                  placeholder="https://... — displayed as a banner above your profile"
+                />
+                {profileForm.cover_image_url && (
+                  <div className="mt-2 aspect-[3/1] max-h-24 bg-secondary brutalist-border overflow-hidden">
+                    <img src={profileForm.cover_image_url} className="w-full h-full object-cover" alt="Cover preview" />
+                  </div>
+                )}
+              </div>
+
               <div>
                 <Label>DISPLAY NAME</Label>
                 <Input required value={profileForm.name} onChange={e => setProfileForm({...profileForm, name: e.target.value})} />
@@ -405,6 +508,43 @@ export default function Dashboard() {
                   value={profileForm.bio}
                   onChange={e => setProfileForm({...profileForm, bio: e.target.value})}
                 />
+              </div>
+
+              {/* SOCIAL LINKS */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <Label className="mb-0">SOCIAL LINKS <span className="text-muted-foreground font-normal normal-case tracking-normal">(max {MAX_SOCIAL_LINKS})</span></Label>
+                  {socialLinks.length < MAX_SOCIAL_LINKS && (
+                    <button type="button" onClick={addSocialLink} className="flex items-center gap-1 text-xs text-primary font-bold uppercase tracking-widest hover:underline">
+                      <Plus className="w-3 h-3" /> ADD LINK
+                    </button>
+                  )}
+                </div>
+                {socialLinks.length === 0 && (
+                  <p className="text-xs text-muted-foreground uppercase tracking-widest">No links added yet.</p>
+                )}
+                <div className="flex flex-col gap-3">
+                  {socialLinks.map((link, i) => (
+                    <div key={i} className="flex gap-2 items-center">
+                      <Input
+                        placeholder="Label (e.g. Twitter)"
+                        value={link.label}
+                        onChange={e => updateSocialLink(i, 'label', e.target.value)}
+                        className="w-32 shrink-0"
+                      />
+                      <Input
+                        placeholder="https://..."
+                        type="url"
+                        value={link.url}
+                        onChange={e => updateSocialLink(i, 'url', e.target.value)}
+                        className="flex-1"
+                      />
+                      <button type="button" onClick={() => removeSocialLink(i)} className="text-muted-foreground hover:text-destructive transition-colors shrink-0">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

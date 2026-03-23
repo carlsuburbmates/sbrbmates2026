@@ -50,7 +50,14 @@ export function useProfiles(filters?: { region?: string; category?: string }) {
       // Separate featured and sort non-featured
       const featured = profiles.filter(p => p.is_featured);
       const nonFeatured = profiles.filter(p => !p.is_featured);
-      
+
+      // Featured: randomise on every page load (spec §13.3)
+      for (let i = featured.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [featured[i], featured[j]] = [featured[j], featured[i]];
+      }
+
+      // Non-featured: deterministic daily shuffle
       const day = getDailyDateString();
       nonFeatured.sort((a, b) => hashForSort(day + a.id) - hashForSort(day + b.id));
 
