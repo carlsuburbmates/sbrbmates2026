@@ -38,10 +38,11 @@ router.get("/redirect", async (req, res) => {
     return;
   }
 
-  try {
-    await supabase.from("outbound_clicks").insert({ product_id: productId });
-  } catch (clickErr) {
-    req.log.warn({ clickErr, productId }, "Failed to log outbound click");
+  const { error: clickError } = await supabase
+    .from("outbound_clicks")
+    .insert({ product_id: productId });
+  if (clickError) {
+    req.log.warn({ clickError, productId }, "Failed to log outbound click");
   }
 
   res.redirect(302, product.external_url);
