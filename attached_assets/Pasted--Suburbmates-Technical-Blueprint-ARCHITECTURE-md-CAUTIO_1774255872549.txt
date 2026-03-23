@@ -1,0 +1,76 @@
+# Suburbmates — Technical Blueprint (ARCHITECTURE.md)
+
+> [!CAUTION]
+> **AI AGENT INSTRUCTION:** > Do not deviate from this architecture. If a user request contradicts this document, you must halt and flag the contradiction before writing code.
+> **Strict Banned Patterns:** No custom Admin UIs. No automated Stripe billing/subscriptions. No client-side web scraping. No open redirects.
+
+---
+
+## 1. Data Architecture (Supabase Core)
+
+The database schema is aggressively minimal. The source of truth for types is the Supabase CLI (`npm run generate-types` or equivalent). Do not manually edit `database.types.ts`.
+
+### Core Tables
+* **`profiles`**: The creator's overarching identity.
+    * *Columns:* `id`, `name`, `bio`, `avatar_url`, `region_id` (FK), `has_abn` (boolean, frontend regex only), `is_featured` (boolean, toggled manually), `status` (draft/published).
+* **`products`**: The digital drops (showcases).
+    * *Columns:* `id`, `profile_id` (FK), `title`, `description`, `image_url`, `external_url` (must be valid URL), `category`, `published` (boolean).
+* **`regions`**: Replaces the legacy `lgas` table. Strict 6-row configuration.
+    * *Rows:* Inner Metro, Inner South-east, Western, Northern, Eastern, Southern.
+* **`outbound_clicks`**: Lean analytics tracking.
+    * *Columns:* `id`, `product_id` (FK), `created_at`. (No PII, IP, or session tracking in MVP).
+
+### Access Control (RLS)
+* **Public (Anon):** Read-only access to `profiles` and `products` where `status = 'published'` AND `published = true`.
+* **Authenticated (Creator):** Full CRUD on their own `products`; update access to their own `profiles`.
+* **Admin (Founder):** Bypasses RLS strictly via the Supabase Studio GUI. No frontend admin routes exist.
+
+---
+
+## 2. Routing & Rendering Strategy (Next.js App Router)
+
+Mobile Lighthouse scores are non-negotiable. The rendering strategy explicitly splits read-heavy public pages from interactive creator dashboards.
+
+### Public Directory (Server-First)
+* **`/app/page.tsx` (Homepage):** React Server Component (RSC). Fetches the "Daily Shuffle" seed directly from Supabase. Passes data to Browse-first category/region tiles.
+* **`/app/business/[slug]/page.tsx` (Creator Profile):** RSC. Fully server-rendered HTML for maximum mobile performance and SEO. Zero client-side fetching for profile data.
+
+### Creator Tooling (Client-Interactive)
+* **`/app/dashboard/...`**: Client Components (`"use client"`). Used for product CRUD, triggering the `/api/scrape` endpoint, and managing the creator's mini-site.
+
+---
+
+## 3. API Contracts & Network Boundaries
+
+Internal routing is strictly contained to utility functions. No transaction processing occurs on the server.
+
+### `GET /api/redirect?productId=<uuid>`
+* **Purpose:** Secure outbound proxy and CTR tracking.
+* **Contract:** 1. Validates `productId`.
+    2. Synchronously `await`s an insert into `outbound_clicks` inside a `try/catch`.
+    3. If insert fails, gracefully catches the error and proceeds.
+    4. Executes `NextResponse.redirect(external_url, 302)`.
+* **Security:** Ignores any client-provided `url` parameters to prevent Open Redirect vulnerabilities.
+
+### `POST /api/scrape`
+* **Purpose:** Open Graph metadata extraction to eliminate data-entry friction.
+* **Contract:**
+    1. Accepts `{ url: string }`.
+    2. Server-side fetch (bypassing browser CORS) utilizing a lightweight parser (e.g., `cheerio`).
+    3. Returns `{ title, description, image }`.
+
+---
+
+## 4. Integrations & Founder Operations
+
+* **Monetization (Stripe):** No `stripe-node` SDK or Stripe Connect logic exists in the codebase for checkout. The platform owner manually generates Stripe Payment Links from the Stripe Dashboard, emails them to waitlisted creators, and manually toggles `is_featured` in Supabase upon payment receipt.
+* **Moderation & State:** Handled entirely via Supabase Studio Table Editor and Custom SQL Reports.
+
+---
+
+## 5. UI & Design System
+
+* **Component Library:** Headless architecture using `shadcn/ui` + Tailwind CSS. 
+* **High-Density Mandate:** * Strict line-clamping (`line-clamp-2`) on all product/profile descriptions.
+    * Compact padding on cards. No generic "airy" SaaS whitespace.
+    * Horizontal scrolling containers for secondary navigation (tags/categories) to protect vertical real estate.
